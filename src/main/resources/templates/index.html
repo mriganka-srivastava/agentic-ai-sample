@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LangChain4J + MCP Server</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            color: white;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .header p {
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+
+        .services {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 30px;
+            margin-bottom: 30px;
+        }
+
+        .service-card {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            backdrop-filter: blur(10px);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .service-card:hover {
+            transform: translateY(-10px);
+            box-shadow: 0 30px 60px rgba(0,0,0,0.2);
+        }
+
+        .service-card h2 {
+            color: #5a67d8;
+            margin-bottom: 15px;
+            font-size: 1.5rem;
+        }
+
+        .chat-container {
+            height: 400px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 15px;
+            background: #f8fafc;
+            border-radius: 10px;
+            margin-bottom: 15px;
+            border: 1px solid #e2e8f0;
+        }
+
+        .message {
+            margin-bottom: 15px;
+            padding: 10px 15px;
+            border-radius: 15px;
+            max-width: 80%;
+            word-wrap: break-word;
+        }
+
+        .user-message {
+            background: #5a67d8;
+            color: white;
+            margin-left: auto;
+        }
+
+        .ai-message {
+            background: #edf2f7;
+            color: #2d3748;
+        }
+
+        .error-message {
+            background: #fed7d7;
+            color: #742a2a;
+            border: 1px solid #feb2b2;
+        }
+
+        .warning-message {
+            background: #fefcbf;
+            color: #744210;
+            border: 1px solid #f6e05e;
+        }
+
+        .input-group {
+            display: flex;
+            gap: 10px;
+        }
+
+        .input-group input {
+            flex: 1;
+            padding: 12px 15px;
+            border: 2px solid #e2e8f0;
+            border-radius: 25px;
+            font-size: 14px;
+            outline: none;
+            transition: border-color 0.3s ease;
+        }
+
+        .input-group input:focus {
+            border-color: #5a67d8;
+        }
+
+        .btn {
+            padding: 12px 25px;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .btn-primary {
+            background: #5a67d8;
+            color: white;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            background: #4c51bf;
+            transform: translateY(-2px);
+        }
+
+        .btn-success {
+            background: #48bb78;
+            color: white;
+        }
+
+        .btn-success:hover:not(:disabled) {
+            background: #38a169;
+            transform: translateY(-2px);
+        }
+
+        .btn-info {
+            background: #4299e1;
+            color: white;
+        }
+
+        .btn-info:hover:not(:disabled) {
+            background: #3182ce;
+            transform: translateY(-2px);
+        }
+
+        .mcp-tools {
+            margin-top: 15px;
+        }
+
+        .tool-buttons {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .tool-btn {
+            padding: 8px 16px;
+            background: #e2e8f0;
+            border: none;
+            border-radius: 15px;
+            cursor: pointer;
+            font-size: 12px;
+            transition: all 0.3s ease;
+        }
+
+        .tool-btn:hover:not(:disabled) {
+            background: #cbd5e0;
+            transform: translateY(-1px);
+        }
+
+        .tool-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .status {
+            padding: 10px;
+            border-radius: 10px;
+            margin-bottom: 15px;
+            text-align: center;
+            font-weight: 500;
+        }
+
+        .status.connected {
+            background: #c6f6d5;
+            color: #22543d;
+        }
+
+        .status.disconnected {
+            background: #fed7d7;
+            color: #742a2a;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            color: #666;
+            font-style: italic;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .loading.show {
+            display: block;
+            animation: pulse 1.5s infinite;
+        }
+
+        .debug-log {
+            background: #1a202c;
+            color: #e2e8f0;
+            padding: 10px;
+            border-radius: 8px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            max-height: 200px;
+            overflow-y: auto;
+            margin-top: 10px;
+        }
+
+        @media (max-width: 768px) {
+            .services {
+                grid-template-columns: 1fr;
+            }
+
+            .header h1 {
+                font-size: 2rem;
+            }
+
+            .service-card {
+                padding: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <h1>🤖 LangChain4J + MCP Server</h1>
+        <p>AI-Powered Chat with Tool Integration via Model Context Protocol</p>
+    </div>
+
+    <div class="services">
+        <!-- Chat Service -->
+        <div class="service-card">
+            <h2>💬 AI Chat (Ollama)</h2>
+            <div class="chat-container">
+                <div class="chat-messages" id="chatMessages"></div>
+                <div class="loading" id="chatLoading">AI is thinking...</div>
+                <div class="input-group">
+                    <input type="text" id="chatInput" placeholder="Ask me anything..." maxlength="1000">
+                    <button class="btn btn-primary" onclick="sendChatMessage()">Send</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- MCP Service -->
+        <div class="service-card">
+            <h2>🔧 MCP Tools</h2>
+            <div id="mcpStatus" class="status disconnected">Disconnected</div>
+            <div class="chat-container">
+                <div class="chat-messages" id="mcpMessages"></div>
+                <div class="loading" id="mcpLoading">Processing tool...</div>
+                <div class="mcp-tools">
+                    <p><strong>Available Tools:</strong></p>
+                    <div class="tool-buttons">
+                        <button class="tool-btn" onclick="callTool('calculator')" disabled id="calcBtn">🧮 Calculator</button>
+                        <button class="tool-btn" onclick="callTool('weather')" disabled id="weatherBtn">🌤️ Weather</button>
+                        <button class="tool-btn" onclick="callTool('time')" disabled id="timeBtn">🕐 Time</button>
+                    </div>
+                </div>
+                <div style="margin-top: 15px;">
+                    <button class="btn btn-success" onclick="toggleMCP()" id="mcpConnectBtn">Connect to MCP</button>
+                    <button class="btn btn-info" onclick="listTools()" id="listToolsBtn">List Tools</button>
+                    <button class="btn" onclick="testConnection()" id="testConnBtn" style="background: #ed8936; color: white;">Test Connection</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- System Status -->
+    <div class="service-card">
+        <h2>📊 System Status</h2>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px;">
+            <div>
+                <strong>Backend Status:</strong>
+                <div id="backendStatus" class="status disconnected">Checking...</div>
+            </div>
+            <div>
+                <strong>Ollama Model:</strong>
+                <div id="ollamaModel" class="status">llama2</div>
+            </div>
+            <div>
+                <strong>MCP Connection:</strong>
+                <div id="mcpConnectionStatus" class="status disconnected">Not Connected</div>
+            </div>
+        </div>
+        <button class="btn btn-info" onclick="checkSystemStatus()">Refresh Status</button>
+
+        <!-- Debug Log -->
+        <div style="margin-top: 20px;">
+            <strong>Debug Log:</strong>
+            <div id="debugLog" class="debug-log"></div>
+            <button class="btn" onclick="clearDebugLog()" style="margin-top: 10px; background: #718096; color: white;">Clear Log</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let mcpSocket = null;
+    let mcpRequestId = 1;
+    let mcpInitialized = false;
+    let availableTools = [];
+
+    // Initialize on page load
+    window.addEventListener('load', function() {
+        checkSystemStatus();
+        logDebug('Page loaded');
+
+        // Allow Enter key to send chat messages
+        document.getElementById('chatInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                sendChatMessage();
+            }
+        });
+
+        // Add initial message to MCP
+        addMessage(document.getElementById('mcpMessages'),
+            '⚠️ MCP is not connected. Click "Connect to MCP" to establish connection.', 'warning-message');
+    });
+
+    function logDebug(message) {
+        const debugLog = document.getElementById('debugLog');
+        const timestamp = new Date().toLocaleTimeString();
+        debugLog.innerHTML += `[${timestamp}] ${message}\n`;
+        debugLog.scrollTop = debugLog.scrollHeight;
+        console.log(`[MCP Debug] ${message}`);
+    }
+
+    function clearDebugLog() {
+        document.getElementById('debugLog').innerHTML = '';
+    }
+
+    // Chat functionality
+    async function sendChatMessage() {
+        const input = document.getElementById('chatInput');
+        const message = input.value.trim();
+        if (!message) return;
+
+        const messagesDiv = document.getElementById('chatMessages');
+        const loading = document.getElementById('chatLoading');
+
+        // Add user message
+        addMessage(messagesDiv, message, 'user-message');
+        input.value = '';
+
+        // Show loading
+        loading.classList.add('show');
+
+        try {
+            const response = await fetch('/api/chat/message', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ message: message })
+            });
+
+            const data = await response.json();
+
+            if (data.response) {
+                addMessage(messagesDiv, data.response, 'ai-message');
+            } else if (data.error) {
+                addMessage(messagesDiv, 'Error: ' + data.error, 'error-message');
+            }
+        } catch (error) {
+            addMessage(messagesDiv, 'Connection error: ' + error.message, 'error-message');
+        } finally {
+            loading.classList.remove('show');
+        }
+    }
+
+    function addMessage(container, text, className) {
+        const messageDiv = document.createElement('div');
+        messageDiv.className = `message ${className}`;
+        messageDiv.textContent = text;
+        container.appendChild(messageDiv);
+        container.scrollTop = container.scrollHeight;
+    }
+
+    // MCP functionality
+    function toggleMCP() {
+        if (mcpSocket && mcpSocket.readyState === WebSocket.OPEN) {
+            disconnectMCP();
+        } else {
+            connectMCP();
+        }
+    }
+
+    function connectMCP() {
+        if (mcpSocket && mcpSocket.readyState === WebSocket.OPEN) {
+            logDebug('Already connected to MCP');
+            return;
+        }
+
+        const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+        const wsUrl = `${protocol}//${window.location.host}/mcp`;
+
+        logDebug(`Attempting to connect to MCP at ${wsUrl}`);
+        addMessage(document.getElementById('mcpMessages'), `🔄 Connecting to MCP server...`, 'user-message');
+
+        mcpSocket = new WebSocket(wsUrl);
+
+        mcpSocket.onopen = function() {
+            logDebug('✅ WebSocket connection opened successfully');
+            updateMCPStatus('Connected', 'connected');
+            document.getElementById('mcpConnectBtn').textContent = 'Disconnect';
+
+            // Enable basic control buttons
+            document.getElementById('listToolsBtn').disabled = false;
+            document.getElementById('testConnBtn').disabled = false;
+
+            addMessage(document.getElementById('mcpMessages'), '✅ WebSocket connected! Initializing MCP...', 'ai-message');
+
+            // Send initialize message
+            initializeMCP();
+        };
+
+        mcpSocket.onmessage = function(event) {
+            logDebug(`📨 Received message: ${event.data}`);
+            try {
+                const message = JSON.parse(event.data);
+                handleMCPMessage(message);
+            } catch (error) {
+                logDebug(`❌ Error parsing message: ${error.message}`);
+                addMessage(document.getElementById('mcpMessages'), `Parse error: ${error.message}`, 'error-message');
+            }
+        };
+
+        mcpSocket.onclose = function(event) {
+            logDebug(`🔌 WebSocket closed with code: ${event.code}, reason: ${event.reason || 'No reason provided'}`);
+            updateMCPStatus('Disconnected', 'disconnected');
+            document.getElementById('mcpConnectBtn').textContent = 'Connect to MCP';
+            mcpInitialized = false;
+            disableAllButtons();
+
+            let closeReason = `Connection closed (Code: ${event.code})`;
+            if (event.code === 1006) {
+                closeReason += ' - Server may not be running or unreachable';
+            }
+            addMessage(document.getElementById('mcpMessages'), `🔌 ${closeReason}`, 'error-message');
+        };
+
+        mcpSocket.onerror = function(error) {
+            logDebug(`❌ WebSocket error: ${error}`);
+            updateMCPStatus('Error', 'disconnected');
+            addMessage(document.getElementById('mcpMessages'), '❌ WebSocket connection error - Is the MCP server running?', 'error-message');
+        };
+    }
+
+    function disconnectMCP() {
+        if (mcpSocket) {
+            logDebug('Disconnecting from MCP');
+            mcpSocket.close();
+            mcpSocket = null;
+        }
+    }
+
+    function initializeMCP() {
+        const initMessage = {
+            jsonrpc: "2.0",
+            method: 'initialize',
+            id: mcpRequestId++,
+            params: {
+                protocolVersion: '2024-11-05',
+                capabilities: {
+                    tools: {}
+                },
+                clientInfo: {
+                    name: 'web-client',
+                    version: '1.0.0'
+                }
+            }
+        };
+
+        logDebug(`📤 Sending initialize message: ${JSON.stringify(initMessage, null, 2)}`);
+        mcpSocket.send(JSON.stringify(initMessage));
+    }
+
+    function handleMCPMessage(message) {
+        logDebug(`🔄 Handling message: ${JSON.stringify(message, null, 2)}`);
+
+        // Handle initialization response
+        if (message.id && message.result && !message.error) {
+            // Check if this is response to our initialize request
+            if (message.result.protocolVersion) {
+                logDebug('✅ MCP initialization response received');
+                mcpInitialized = true;
+                addMessage(document.getElementById('mcpMessages'), '✅ MCP initialized successfully!', 'ai-message');
+
+                // Send initialized notification
+                const initializedMessage = {
+                    jsonrpc: "2.0",
+                    method: 'notifications/initialized',
+                    params: {}
+                };
+                logDebug(`📤 Sending initialized notification: ${JSON.stringify(initializedMessage)}`);
+                mcpSocket.send(JSON.stringify(initializedMessage));
+
+                // Wait a moment then list available tools
+                setTimeout(() => {
+                    listTools();
+                }, 500);
+
+            } else if (message.result.tools) {
+                // Handle tools list response
+                availableTools = message.result.tools;
+                logDebug(`🔧 Available tools: ${availableTools.map(t => t.name).join(', ')}`);
+
+                if (availableTools.length > 0) {
+                    enableToolButtons();
+                    addMessage(document.getElementById('mcpMessages'),
+                        `🔧 Available tools: ${availableTools.map(t => t.name).join(', ')}`, 'ai-message');
+                } else {
+                    logDebug('⚠️ No tools available');
+                    addMessage(document.getElementById('mcpMessages'),
+                        '⚠️ Connected but no tools are available', 'warning-message');
+                }
+
+            } else if (message.result.content) {
+                // Handle tool call response
+                document.getElementById('mcpLoading').classList.remove('show');
+                const content = message.result.content;
+
+                if (Array.isArray(content) && content.length > 0) {
+                    const text = content[0].text || JSON.stringify(content[0]);
+                    addMessage(document.getElementById('mcpMessages'), `🔧 Result: ${text}`, 'ai-message');
+                } else {
+                    addMessage(document.getElementById('mcpMessages'), `🔧 Result: ${JSON.stringify(content)}`, 'ai-message');
+                }
+            } else {
+                // Generic success response
+                addMessage(document.getElementById('mcpMessages'), `✅ ${JSON.stringify(message.result)}`, 'ai-message');
+            }
+
+        } else if (message.error) {
+            // Handle error response
+            document.getElementById('mcpLoading').classList.remove('show');
+            logDebug(`❌ Error response: ${JSON.stringify(message.error)}`);
+            addMessage(document.getElementById('mcpMessages'),
+                `❌ Error: ${message.error.message || JSON.stringify(message.error)}`, 'error-message');
+
+            // If initialization failed, mark as not initialized
+            if (message.error.code === -32600 || message.error.code === -32601) {
+                mcpInitialized = false;
+                addMessage(document.getElementById('mcpMessages'),
+                    '❌ MCP initialization failed - check server compatibility', 'error-message');
+            }
+        } else if (message.method) {
+            // Handle notifications from server
+            logDebug(`📨 Received notification: ${message.method}`);
+            addMessage(document.getElementById('mcpMessages'), `📨 Server notification: ${message.method}`, 'ai-message');
+        } else {
+            // Log any other messages we receive
+            logDebug(`❓ Unhandled message type: ${JSON.stringify(message)}`);
+            addMessage(document.getElementById('mcpMessages'), `📨 Unhandled: ${JSON.stringify(message)}`, 'warning-message');
+        }
+    }
+
+    function listTools() {
+        if (!mcpSocket || mcpSocket.readyState !== WebSocket.OPEN) {
+            logDebug('❌ Cannot list tools: WebSocket not connected');
+            addMessage(document.getElementById('mcpMessages'), '❌ Cannot list tools: Not connected to MCP', 'error-message');
+            return;
+        }
+
+        if (!mcpInitialized) {
+            logDebug('⚠️ MCP not fully initialized yet, trying anyway...');
+            addMessage(document.getElementById('mcpMessages'), '⚠️ MCP not fully initialized, attempting tools list...', 'warning-message');
+        }
+
+        const listToolsMessage = {
+            jsonrpc: "2.0",
+            method: 'tools/list',
+            id: mcpRequestId++,
+            params: {}
+        };
+
+        logDebug(`📤 Sending tools/list: ${JSON.stringify(listToolsMessage)}`);
+        addMessage(document.getElementById('mcpMessages'), '🔄 Requesting available tools...', 'user-message');
+        mcpSocket.send(JSON.stringify(listToolsMessage));
+    }
+
+    function enableToolButtons() {
+        document.getElementById('calcBtn').disabled = false;
+        document.getElementById('weatherBtn').disabled = false;
+        document.getElementById('timeBtn').disabled = false;
+        logDebug('✅ Tool buttons enabled');
+    }
+
+    function disableAllButtons() {
+        document.getElementById('calcBtn').disabled = true;
+        document.getElementById('weatherBtn').disabled = true;
+        document.getElementById('timeBtn').disabled = true;
+        document.getElementById('listToolsBtn').disabled = true;
+        document.getElementById('testConnBtn').disabled = true;
+        logDebug('🔒 All buttons disabled');
+    }
+
+    function testConnection() {
+        if (!mcpSocket || mcpSocket.readyState !== WebSocket.OPEN) {
+            addMessage(document.getElementById('mcpMessages'), '❌ WebSocket not connected', 'error-message');
+            return;
+        }
+
+        // Send a simple ping message to test the connection
+        const pingMessage = {
+            jsonrpc: "2.0",
+            method: 'ping',
+            id: mcpRequestId++,
+            params: {}
+        };
+
+        logDebug(`📤 Sending ping: ${JSON.stringify(pingMessage)}`);
+        mcpSocket.send(JSON.stringify(pingMessage));
+
+        addMessage(document.getElementById('mcpMessages'), '🔄 Testing connection with ping...', 'user-message');
+    }
+
+    function callTool(toolName) {
+        if (!mcpSocket || mcpSocket.readyState !== WebSocket.OPEN) {
+            alert('Please connect to MCP first');
+            return;
+        }
+
+        if (!mcpInitialized) {
+            alert('MCP is not fully initialized yet');
+            return;
+        }
+
+        let args = {};
+        let userMessage = `🔧 ${toolName}`;
+
+        // Get tool-specific arguments
+        if (toolName === 'calculator') {
+            const expression = prompt('Enter math expression (e.g., 5+3*2):');
+            if (!expression) return;
+            args = { expression: expression };
+            userMessage += `: ${expression}`;
+        } else if (toolName === 'weather') {
+            const location = prompt('Enter city name:');
+            if (!location) return;
+            args = { location: location };
+            userMessage += `: ${location}`;
+        }
+
+        const messagesDiv = document.getElementById('mcpMessages');
+        const loading = document.getElementById('mcpLoading');
+
+        // Add user message
+        addMessage(messagesDiv, userMessage, 'user-message');
+
+        // Show loading
+        loading.classList.add('show');
+
+        const toolCallMessage = {
+            jsonrpc: "2.0",
+            method: 'tools/call',
+            id: mcpRequestId++,
+            params: {
+                name: toolName,
+                arguments: args
+            }
+        };
+
+        logDebug(`📤 Calling tool: ${JSON.stringify(toolCallMessage, null, 2)}`);
+        mcpSocket.send(JSON.stringify(toolCallMessage));
+    }
+
+    function updateMCPStatus(status, className) {
+        const statusDiv = document.getElementById('mcpStatus');
+        const connectionStatusDiv = document.getElementById('mcpConnectionStatus');
+        statusDiv.textContent = status;
+        statusDiv.className = `status ${className}`;
+        connectionStatusDiv.textContent = status;
+        connectionStatusDiv.className = `status ${className}`;
+    }
+
+    // System status
+    async function checkSystemStatus() {
+        try {
+            const response = await fetch('/api/chat/health');
+            if (response.ok) {
+                document.getElementById('backendStatus').textContent = 'Online';
+                document.getElementById('backendStatus').className = 'status connected';
+            } else {
+                document.getElementById('backendStatus').textContent = 'Offline';
+                document.getElementById('backendStatus').className = 'status disconnected';
+            }
+        } catch (error) {
+            document.getElementById('backendStatus').textContent = 'Offline';
+            document.getElementById('backendStatus').className = 'status disconnected';
+        }
+    }
+
+    // Auto-refresh status every 30 seconds
+    setInterval(checkSystemStatus, 30000);
+</script>
+</body>
+</html>
